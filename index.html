@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compound Interest — Multiple Accounts</title>
+  <style>
+    :root{
+      --bg:#0f172a;         /* slate-900 */
+      --panel:#111827;      /* gray-900 */
+      --muted:#94a3b8;      /* slate-400 */
+      --text:#e5e7eb;       /* gray-200 */
+      --brand:#22c55e;      /* green-500 */
+      --brand-2:#38bdf8;    /* sky-400 */
+      --danger:#ef4444;     /* red-500 */
+      --border:#1f2937;     /* gray-800 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Inter,"Helvetica Neue",Arial;
+      background:linear-gradient(180deg,var(--bg),#030712 60%);
+      color:var(--text);
+      padding:2rem 1rem 4rem;
+    }
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+    h1{font-size:clamp(1.4rem,2.8vw,2rem);margin:0}
+    .hint{color:var(--muted);font-size:.95rem}
+
+    .card{
+      background:linear-gradient(180deg,#0b1220,#0a0f1a);
+      border:1px solid var(--border);
+      border-radius:16px; padding:1rem; box-shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+
+    .accounts{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+    .account{grid-column:span 12; background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px}
+    @media (min-width:720px){ .account{grid-column:span 6} }
+    @media (min-width:1024px){ .account{grid-column:span 4} }
+
+    .account header{display:flex;align-items:center;justify-content:space-between;margin:0 0 .5rem 0}
+    .account-title{font-weight:700}
+    .remove{background:none;border:1px solid var(--border);color:var(--muted);padding:.35rem .6rem;border-radius:10px;cursor:pointer}
+    .remove:hover{border-color:#334155;color:#cbd5e1}
+
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:520px){ .grid{grid-template-columns:repeat(3,1fr)} }
+
+    label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+    input[type="text"], input[type="number"]{
+      width:100%; padding:.6rem .7rem; border-radius:10px; border:1px solid var(--border);
+      background:#0b1220; color:var(--text);
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance: none; margin: 0; }
+
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.75rem 0 0}
+    .btn{appearance:none;border:none;border-radius:12px;padding:.7rem 1rem;font-weight:600;cursor:pointer}
+    .btn-primary{background:linear-gradient(90deg,var(--brand),var(--brand-2));color:#00130a}
+    .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn-danger{background:var(--danger);color:#fff}
+
+    .years{
+      display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end;margin-top:1rem
+    }
+    @media (max-width:520px){ .years{grid-template-columns:1fr} }
+
+    .results{margin-top:1.25rem}
+    table{width:100%;border-collapse:collapse;overflow:hidden;border-radius:14px;border:1px solid var(--border)}
+    th,td{padding:.7rem .8rem;text-align:right}
+    th{font-weight:700;color:#cbd5e1;background:#0b1220}
+    th:first-child,td:first-child{text-align:left}
+    tr:nth-child(even){background:#0b1220}
+    .total-row{font-weight:800;border-top:2px solid var(--border)}
+    .subtle{color:var(--muted)}
+    .footer-note{color:var(--muted);font-size:.85rem;margin-top:.5rem}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Compound Interest — Multiple Accounts</h1>
+      <div class="hint">Enter your figures, choose years, then <strong>Calculate</strong>.</div>
+    </header>
+
+    <section class="card">
+      <div id="accounts" class="accounts"></div>
+      <div class="toolbar">
+        <button id="addAccountBtn" class="btn btn-ghost" type="button">+ Add another account</button>
+      </div>
+
+      <div class="years">
+        <div>
+          <label for="years">Years to calculate</label>
+          <input id="years" type="number" min="1" step="1" value="10" />
+        </div>
+        <div class="toolbar" style="justify-content:flex-end">
+          <button id="calcBtn" class="btn btn-primary" type="button">Calculate</button>
+          <button id="resetBtn" class="btn btn-ghost" type="button" title="Clear all inputs">Reset</button>
+        </div>
+      </div>
+
+      <div class="results" id="results" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Years</th>
+              <th>Rate (p.a.)</th>
+              <th>Total Deposited</th>
+              <th>Final Value</th>
+              <th>Gain</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="4">Portfolio Total</td>
+              <td id="grandTotal">£0.00</td>
+              <td id="grandGain" class="subtle">£0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="footer-note">Assumes monthly compounding with contributions at the <em>end</em> of each month. Figures are illustrative only.</p>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const gbp = new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'});
+  const pct = new Intl.NumberFormat('en-GB',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+
+  const accountsEl = document.getElementById('accounts');
+  const addBtn = document.getElementById('addAccountBtn');
+  const yearsEl = document.getElementById('years');
+  const calcBtn = document.getElementById('calcBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const resultsEl = document.getElementById('results');
+  const resultsBody = document.getElementById('resultsBody');
+  const grandTotalEl = document.getElementById('grandTotal');
+  const grandGainEl = document.getElementById('grandGain');
+
+  let customCount = 0;
+
+  const DEFAULTS = [
+    { name: 'Stocks & Shares ISA', initial: 0, monthly: 20, rate: 5 },
+    { name: 'SIPP',                initial: 0, monthly: 20, rate: 5 },
+    { name: 'Normal ISA',          initial: 0, monthly: 20, rate: 3 },
+    { name: 'Savers Account',      initial: 0, monthly: 20, rate: 2 },
+  ];
+
+  function el(tag, attrs={}, children=[]) {
+    const node = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v]) => {
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k === 'html') node.innerHTML = v;
+      else node.setAttribute(k,v);
+    });
+    children.forEach(child => node.appendChild(child));
+    return node;
+  }
+
+  function accountCard({name, initial=0, monthly=0, rate=0}, removable=true){
+    const id = crypto.randomUUID();
+    const wrap = el('div', {class:'account', 'data-id':id});
+
+    const nameInput = el('input', {type:'text', value:name, 'aria-label':'Account name'});
+
+    const header = el('header', {}, [
+      el('div', {class:'account-title'}, [nameInput]),
+      el('div', {}, [
+        el('button', {type:'button', class:'remove', title:'Remove account'}, [document.createTextNode('Remove')])
+      ])
+    ]);
+
+    if(!removable){ header.querySelector('button').style.display='none'; }
+
+    const initialIn = inputGroup('Initial amount (£)', 'number', initial, {min:'0', step:'0.01'});
+    const monthlyIn = inputGroup('Monthly contribution (£)', 'number', monthly, {min:'0', step:'0.01'});
+    const rateIn    = inputGroup('Annual rate (% p.a.)', 'number', rate, {step:'0.01'});
+
+    const grid = el('div', {class:'grid'}, [initialIn.group, monthlyIn.group, rateIn.group]);
+
+    wrap.appendChild(header);
+    wrap.appendChild(grid);
+
+    // expose handy getters
+    wrap.getData = () => ({
+      name: nameInput.value.trim() || 'Account',
+      initial: toNum(initialIn.input.value),
+      monthly: toNum(monthlyIn.input.value),
+      rate: toNum(rateIn.input.value)
+    });
+
+    header.querySelector('button').addEventListener('click', () => {
+      wrap.remove();
+      if(!accountsEl.children.length){ addAccount(); }
+    });
+
+    return wrap;
+  }
+
+  function inputGroup(labelText, type, value, attrs={}){
+    const label = el('label', {text:labelText});
+    const input = el('input', Object.assign({type, value}, attrs));
+    const group = el('div', {}, [label, input]);
+    return {group, input};
+  }
+
+  function toNum(v){
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function addAccount(preset){
+    const a = accountCard(preset || {name:`Custom account ${++customCount}`, initial:0, monthly:0, rate:0});
+    accountsEl.appendChild(a);
+  }
+
+  function seedDefaults(){
+    DEFAULTS.forEach((d, i) => accountsEl.appendChild(accountCard(d, /*removable*/ false)));
+  }
+
+  function calc(){
+    const years = Math.max(1, Math.floor(toNum(yearsEl.value)));
+    const months = years * 12;
+
+    let grandTotal = 0;
+    let grandDeposits = 0;
+
+    resultsBody.innerHTML = '';
+
+    [...accountsEl.children].forEach(card => {
+      const {name, initial, monthly, rate} = card.getData();
+      const rMonthly = toNum(rate)/100/12; // monthly rate from annual %
+
+      // Monthly compounding; contributions at END of month
+      let balance = initial;
+      for(let m=0; m<months; m++){
+        balance = balance * (1 + rMonthly);
+        balance += monthly;
+      }
+
+      const deposits = initial + monthly * months;
+      const gain = balance - deposits;
+
+      grandTotal += balance;
+      grandDeposits += deposits;
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(name)}</td>
+        <td style="text-align:right">${years}</td>
+        <td style="text-align:right">${pct.format((toNum(rate)||0)/100)}</td>
+        <td style="text-align:right">${gbp.format(deposits)}</td>
+        <td style="text-align:right">${gbp.format(balance)}</td>
+        <td style="text-align:right">${gbp.format(gain)}</td>
+      `;
+      resultsBody.appendChild(tr);
+    });
+
+    grandTotalEl.textContent = gbp.format(grandTotal);
+    grandGainEl.textContent  = gbp.format(grandTotal - grandDeposits);
+    resultsEl.hidden = false;
+  }
+
+  function resetAll(){
+    accountsEl.innerHTML = '';
+    seedDefaults();
+    yearsEl.value = 10;
+    resultsEl.hidden = true;
+  }
+
+  function escapeHtml(str){
+    return str.replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[s]));
+  }
+
+  // init
+  seedDefaults();
+
+  addBtn.addEventListener('click', () => addAccount());
+  calcBtn.addEventListener('click', calc);
+  resetBtn.addEventListener('click', resetAll);
+})();
+</script>
+</body>
+</html>
